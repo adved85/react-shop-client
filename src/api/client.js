@@ -1,11 +1,17 @@
 import axios from "axios";
 import { toast } from "react-toastify";
-import { env, commonErrorCodes, retryErrorCodes } from "../config/env";
+import { env } from "../config/env";
 import { ENDPOINTS } from "./endpoints";
+import { getAdminStorage, removeAdminStorage } from "../utils/adminStorage";
+
+// 4xx: the request itself was wrong — show the API's message via toast.
+const COMMON_ERROR_CODES = [400, 401, 403, 404, 409, 422, 429];
+// Server failures that may be temporary — retried automatically.
+const RETRY_ERROR_CODES = [500, 503];
 
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 1000;
-const ADMIN_AUTH_ENDPOINTS = Object.values(ENDPOINTS.adminAuth);
+const ADMIN_AUTH_ENDPOINTS = Object.values(ENDPOINTS.adminAuth); // array
 
 // Only retried when idempotent: resending a POST can create a second order.
 const RETRYABLE_METHODS = ["get", "head", "options"];
@@ -31,8 +37,7 @@ function describeError(error) {
 }
 
 function getAdminToken() {
-    const adminStorage = localStorage.getItem("adminStorage");
-    return adminStorage ? JSON.parse(adminStorage).token : null;
+    return getAdminStorage()?.token ?? null;
 }
 
 function extractNestedResponseData(response) {
@@ -48,7 +53,8 @@ export const api = axios.create({
     baseURL: env.apiUrl,
     headers: {
         "Content-Type": "application/json",
-    }
+    },
+    timeout: 10000
 });
 
 api.interceptors.request.use(
@@ -68,11 +74,6 @@ api.interceptors.request.use(
 
         if (config.method.toUpperCase() === "POST" && (config?.data?.body || config?.data?.params)) {
             debugLog("Request Body Format: please pass the data directly, without wrapping it in an object.");
-        }
-
-        // Axios does this by default
-        if (config.data && typeof config.data !== "string") {
-            config.data = JSON.stringify(config.data);
         }
 
         return config;
@@ -100,13 +101,23 @@ api.interceptors.response.use(
     async (error) => {
         const { response, config } = error;
 
+
+        if (axios.isCancel(error)) {
+            return Promise.reject(error);
+        }
+
+        if (error.code === "ECONNABORTED") {
+            toast.error("Request timed out: the server took too long to respond");
+            return Promise.reject(error);
+        }
+
         if (!response) {
             toast.error("Network Error: Please, check your internet connection.");
             return Promise.reject(error); // pass error to .catch()
         }
 
         if (response.status === 401 && !ADMIN_AUTH_ENDPOINTS.includes(config?.url)) {
-            localStorage.removeItem("adminStorage");
+            removeAdminStorage();
             window.location.href = "/admin/login";
         }
 
@@ -115,11 +126,13 @@ api.interceptors.response.use(
         // through this same handler, which is what bounds it at MAX_RETRIES.
         if (shouldRetry(error)) {
             config._retryCount = (config._retryCount || 0) + 1;
-            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY));
+            config._retryDelay = config._retryDelay || RETRY_DELAY;
+            await new Promise((resolve) => setTimeout(resolve, config._retryDelay));
+            config._retryDelay = config._retryDelay * 2;
             return api(config);
         }
 
-        if (commonErrorCodes.includes(response.status)) {
+        if (COMMON_ERROR_CODES.includes(response.status)) {
             toast.error(`Error ${response.status}: ${response.data.message}`);
         }
 
@@ -132,6 +145,6 @@ api.interceptors.response.use(
 function shouldRetry({ response, config }) {
     return Boolean(config)
         && RETRYABLE_METHODS.includes((config.method || "get").toLowerCase())
-        && retryErrorCodes.includes(response.status)
+        && RETRY_ERROR_CODES.includes(response.status)
         && (config._retryCount || 0) < MAX_RETRIES;
 }

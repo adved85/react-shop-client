@@ -168,22 +168,9 @@ That is a conscious choice. `/api` is relative, so the browser resolves it again
 
 It also means `ci.yml`'s `docker-build` job and this job build **the same bundle**, so what CI verified is what ships.
 
-### History: the repository variable and its guard
+Not passing it also avoids a **silent** failure: an unset Actions variable expands to an empty string, and an *empty* `--build-arg` overrides the Dockerfile default instead of falling back to it. The image would build, push and deploy fine, and every API call would go nowhere.
 
-Earlier the URL was absolute (`https://laravel-shop-api.where/api`), so it differed per environment and came from a GitHub repository variable:
-
-```yaml
-      - name: Require VITE_API_URL
-        run: |
-          if [ -z "${{ vars.VITE_API_URL }}" ]; then
-            echo "Repository variable VITE_API_URL is not set."
-            exit 1
-          fi
-```
-
-The guard existed because the failure it prevented was **silent**. An unset variable expands to an empty string, and an *empty* `--build-arg` overrides a Dockerfile default instead of falling back to it. The image would build, push and deploy fine, and every API call would go nowhere. With nothing passed at all, that failure mode is gone, and so is the guard.
-
-Two lessons from that setup still apply to any GitHub Actions variable:
+If you ever pass a value through a GitHub Actions variable:
 
 * **Values are stored literally.** Quotes you type become part of the value. `"https://x/api"` would have compiled to `` apiUrl:`"https://x/api"` `` and sent requests to `https://x/api"/admin/login`.
 * **Public means variable, not secret.** Anything shipped in the JavaScript bundle is readable by every visitor, so a secret only adds false comfort and masks the value in logs.
