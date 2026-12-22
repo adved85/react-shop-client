@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { AdminContext } from "./AdminContext";
 import { logout as logoutAdminApi } from "../../api/adminAuth";
+import { getAdminStorage, removeAdminStorage } from "../../utils/adminStorage";
 
 // Provider only — the context object and the useAdmin hook live in
 // AdminContext.js, see the note there.
 export const AdminContextProvider = ({children}) => {
-    const adminStorage = localStorage.getItem("adminStorage");
-    const [admin, setAdmin] = useState(adminStorage ? JSON.parse(adminStorage) : null);
+    const [admin, setAdmin] = useState(getAdminStorage);
 
     const login = (admin) => {
         setAdmin(admin)
@@ -14,10 +14,11 @@ export const AdminContextProvider = ({children}) => {
     const logout = async () => {
         try {
             await logoutAdminApi();
-        } catch (error) {
-            console.error("Logout request failed:", error);
+        } catch {
+            // client.js safely logs the error using `describeError` function and displays a toast notification
         } finally {
-            localStorage.removeItem("adminStorage");
+            // Log out locally even if the server call failed — the user asked to leave.
+            removeAdminStorage();
             setAdmin(null);
         }
     }

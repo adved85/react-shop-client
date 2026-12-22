@@ -5,11 +5,13 @@ import { login } from '../../api/adminAuth';
 import { useNavigate } from "react-router";
 import { useAdmin } from "../context/AdminContext";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 
 import SpinnerGrow from '../common/SpinnerGrow';
+import { setAdminStorage } from '../../utils/adminStorage';
 
 const Login = () => {
+
     const { register, handleSubmit, formState: { errors } } = useForm();
 
     const [isLoading, setIsLoading] = useState(false);
@@ -17,11 +19,14 @@ const Login = () => {
     const navigate = useNavigate();
     const { login: setAdminSession } = useAdmin();
 
+    const controllerRef = useRef(null);
+
     const handleLogin = async (data) => {
         setIsLoading(true);
 
+        controllerRef.current = new AbortController();
         try {
-            const responseData = await login(data);
+            const responseData = await login(data, {signal: controllerRef.current.signal});
 
             const { token, user: { email, name, id, system_role } } = responseData;
 
@@ -33,18 +38,19 @@ const Login = () => {
                 system_role,
             };
 
-            localStorage.setItem("adminStorage", JSON.stringify(adminData));
-            setAdminSession(adminData);
+            setAdminStorage(adminData); // localStorage -> setItem
+            setAdminSession(adminData); // context -> setAdmin
             navigate("/admin/dashboard");
 
         } catch {
-            // The API client already toasted the error and logged a redacted
-            // summary. Logging `error` here would print error.config.data —
-            // the submitted password.
+            // Intentionally empty: client.js already showed the toast and logged a safe summary.
+            // Don't log `error` here — error.config.data contains the password.          
         } finally {
             setIsLoading(false);
         }
     }
+
+    useEffect(() => () => controllerRef.current?.abort(), []);
 
     const isInvalid = (field) => {
         return errors[field] ? "is-invalid" : "";
@@ -69,7 +75,7 @@ const Login = () => {
                                 {isLoading ?
                                     <SpinnerGrow/>
                                     :
-                                    <form onSubmit={handleSubmit(handleLogin)}>
+                                    <form onSubmit={(event) => handleSubmit(handleLogin)(event)}>
                                         <div className="mb-3">
                                             <label htmlFor="email" className="form-label">Email address</label>
                                             <input

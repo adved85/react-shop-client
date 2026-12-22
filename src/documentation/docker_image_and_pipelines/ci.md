@@ -203,7 +203,7 @@ Installs Node **25** — the bare version resolved in section 4.
 
 `npm ci` — a clean, lock-file-exact install (see [`react_dockerfile.md`](react_dockerfile.md), section 5).
 
-**History:** the first run of this job failed on 27 pre-existing ESLint errors in application code that predated the pipeline (unused `React` imports, react-refresh rules, one rules-of-hooks violation). A follow-up "lint fixes" branch cleared them — see [`../6.testing-and-lint.md`](../6.testing-and-lint.md), Step 8. The job is green now.
+Any ESLint error fails this job. The rules that shape the app code are in [`../6.testing-and-lint.md`](../6.testing-and-lint.md), Step 8.
 
 ---
 
@@ -283,7 +283,7 @@ Installs BuildKit, which the build action needs for cache export/import and for 
 
 ⚠️ `load: true` is easy to forget. Without it the image stays inside BuildKit and `docker run … react-shop-client:ci` in the next step fails with "image not found".
 
-Note there is **no** `VITE_API_URL` here — and none in `docker-publish.yml` either. Both builds take the Dockerfile's `/api` default, so the bundle this job smoke-tests is byte-for-byte the one that gets published. (It used to be different: publish passed an absolute URL from a repository variable, and this job built with an empty one, so CI verified an image that never shipped.)
+Note there is **no** `VITE_API_URL` here — and none in `docker-publish.yml` either. Both builds take the Dockerfile's `/api` default, so the bundle this job smoke-tests is byte-for-byte the one that gets published.
 
 ### The smoke test
 

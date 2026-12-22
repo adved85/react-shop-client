@@ -1,7 +1,7 @@
 services:
   frontend:
     image: node:${NODE_VERSION}
-    container_name: vite_react_dev
+    container_name: react_shop_client
     working_dir: /app
     volumes:
       - .:/app

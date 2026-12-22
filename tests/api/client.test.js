@@ -138,7 +138,7 @@ describe("retries", () => {
 
         const result = onResponseError(serverError(503, { adapter }));
         const settled = expect(result).rejects.toMatchObject({ response: { status: 503 } });
-        await vi.advanceTimersByTimeAsync(3000);
+        await vi.advanceTimersByTimeAsync(7000);
 
         await settled;
         expect(adapter).toHaveBeenCalledTimes(3);
@@ -151,7 +151,7 @@ describe("retries", () => {
         await expect(onResponseError(error)).rejects.toBe(error);
         // Let the whole retry window pass: a retry is delayed, so asserting
         // straight away would miss one scheduled in the background.
-        await vi.advanceTimersByTimeAsync(3000);
+        await vi.advanceTimersByTimeAsync(7000);
         expect(adapter).not.toHaveBeenCalled();
     });
 

@@ -149,7 +149,7 @@ So setting `VITE_API_URL` in shop-infrastructure's `compose.yml` would do **noth
 
 ### Why a relative path makes that harmless
 
-With an **absolute** URL (`https://api.example.com/api`), baking it in would bind the image to one backend: a different environment would mean a different build. That is how this image started, with the URL fed from a GitHub repository variable.
+With an **absolute** URL (`https://api.example.com/api`), baking it in would bind the image to one backend: a different environment would mean a different build.
 
 A **relative** `/api` has no host in it. The browser resolves it against whichever origin served the page:
 
